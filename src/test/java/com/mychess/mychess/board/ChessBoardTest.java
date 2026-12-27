@@ -63,6 +63,7 @@ class ChessBoardTest {
         assertThat(captured).isEqualTo(blackPawn);
         assertThat(board.getPiece(5, 0)).isEqualTo(whiteRook);
         assertThat(board.isEmpty(7, 0)).isTrue();
+        assertThat(board.getSideToMove()).isEqualTo(Color.BLACK);
     }
 
     @Test
@@ -80,6 +81,275 @@ class ChessBoardTest {
 
         assertThatThrownBy(() -> board.movePiece(0, 0, 0, 0))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void movePieceRejectsWrongColorAndIllegalGeometry() {
+        ChessBoard board = ChessBoard.initialPosition();
+
+        assertThatThrownBy(() -> board.movePiece(1, 0, 2, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> board.movePiece(6, 0, 3, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> board.movePiece(7, 0, 5, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> board.movePiece(7, 1, 4, 2))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void knightJumpsOverPieces() {
+        ChessBoard board = ChessBoard.initialPosition();
+
+        assertThat(board.isLegalMove(7, 1, 5, 2)).isTrue();
+        board.movePiece(7, 1, 5, 2);
+
+        assertThat(board.getPiece(5, 2)).isEqualTo(new Piece(Color.WHITE, PieceType.KNIGHT));
+        assertThat(board.getSideToMove()).isEqualTo(Color.BLACK);
+    }
+
+    @Test
+    void slidingPiecesCannotJumpOverPieces() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(7, 0, new Piece(Color.WHITE, PieceType.ROOK));
+        board.setPiece(5, 0, new Piece(Color.WHITE, PieceType.PAWN));
+        board.setPiece(4, 4, new Piece(Color.WHITE, PieceType.BISHOP));
+        board.setPiece(6, 6, new Piece(Color.BLACK, PieceType.PAWN));
+
+        assertThat(board.isLegalMove(7, 0, 4, 0)).isFalse();
+        assertThat(board.isLegalMove(7, 0, 5, 0)).isFalse();
+        assertThat(board.isLegalMove(4, 4, 6, 6)).isTrue();
+        assertThat(board.isLegalMove(4, 4, 2, 2)).isTrue();
+    }
+
+    @Test
+    void pawnMovesForwardOneOrTwoAndCapturesDiagonally() {
+        ChessBoard board = ChessBoard.initialPosition();
+
+        assertThat(board.isLegalMove(6, 4, 5, 4)).isTrue();
+        assertThat(board.isLegalMove(6, 4, 4, 4)).isTrue();
+        assertThat(board.isLegalMove(6, 4, 5, 3)).isFalse();
+
+        board.movePiece(6, 4, 4, 4);
+        board.movePiece(1, 3, 3, 3);
+        board.movePiece(4, 4, 3, 3);
+
+        assertThat(board.getPiece(3, 3)).isEqualTo(new Piece(Color.WHITE, PieceType.PAWN));
+        assertThat(board.isEmpty(4, 4)).isTrue();
+    }
+
+    @Test
+    void pawnCannotMoveTwoSquaresAfterMoving() {
+        ChessBoard board = ChessBoard.initialPosition();
+        board.movePiece(6, 0, 5, 0);
+        board.movePiece(1, 0, 2, 0);
+
+        assertThat(board.isLegalMove(5, 0, 3, 0)).isFalse();
+    }
+
+    @Test
+    void pawnPromotesOnLastRank() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(1, 0, new Piece(Color.WHITE, PieceType.PAWN));
+        board.setPiece(0, 7, new Piece(Color.BLACK, PieceType.KING));
+        board.setPiece(7, 7, new Piece(Color.WHITE, PieceType.KING));
+
+        board.movePiece(1, 0, 0, 0, PieceType.KNIGHT);
+
+        assertThat(board.getPiece(0, 0)).isEqualTo(new Piece(Color.WHITE, PieceType.KNIGHT));
+        assertThatThrownBy(() -> board.movePiece(0, 0, 0, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void pawnPromotionRejectsInvalidPiece() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(1, 0, new Piece(Color.WHITE, PieceType.PAWN));
+        board.setPiece(0, 7, new Piece(Color.BLACK, PieceType.KING));
+        board.setPiece(7, 7, new Piece(Color.WHITE, PieceType.KING));
+
+        assertThatThrownBy(() -> board.movePiece(1, 0, 0, 0, PieceType.KING))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> board.movePiece(1, 0, 0, 0, PieceType.PAWN))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(board.getPiece(1, 0)).isEqualTo(new Piece(Color.WHITE, PieceType.PAWN));
+    }
+
+    @Test
+    void enPassantCapture() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(3, 4, new Piece(Color.WHITE, PieceType.PAWN));
+        board.setPiece(1, 3, new Piece(Color.BLACK, PieceType.PAWN));
+        board.setPiece(0, 7, new Piece(Color.BLACK, PieceType.KING));
+        board.setPiece(7, 7, new Piece(Color.WHITE, PieceType.KING));
+
+        board.movePiece(7, 7, 7, 6);
+        board.movePiece(1, 3, 3, 3);
+
+        assertThat(board.isLegalMove(3, 4, 2, 3)).isTrue();
+        Piece captured = board.movePiece(3, 4, 2, 3);
+
+        assertThat(captured).isEqualTo(new Piece(Color.BLACK, PieceType.PAWN));
+        assertThat(board.getPiece(2, 3)).isEqualTo(new Piece(Color.WHITE, PieceType.PAWN));
+        assertThat(board.isEmpty(3, 3)).isTrue();
+    }
+
+    @Test
+    void enPassantOnlyAvailableImmediately() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(3, 4, new Piece(Color.WHITE, PieceType.PAWN));
+        board.setPiece(1, 3, new Piece(Color.BLACK, PieceType.PAWN));
+        board.setPiece(0, 7, new Piece(Color.BLACK, PieceType.KING));
+        board.setPiece(7, 7, new Piece(Color.WHITE, PieceType.KING));
+
+        board.movePiece(7, 7, 7, 6);
+        board.movePiece(1, 3, 3, 3);
+        board.movePiece(7, 6, 7, 7);
+        board.movePiece(0, 7, 0, 6);
+
+        assertThat(board.isLegalMove(3, 4, 2, 3)).isFalse();
+    }
+
+    @Test
+    void castlingKingsideMovesRook() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(7, 4, new Piece(Color.WHITE, PieceType.KING));
+        board.setPiece(7, 7, new Piece(Color.WHITE, PieceType.ROOK));
+        board.setPiece(0, 4, new Piece(Color.BLACK, PieceType.KING));
+        board.setPiece(0, 0, new Piece(Color.BLACK, PieceType.ROOK));
+        board.setCastlingRights(Color.WHITE, true, true);
+
+        assertThat(board.isLegalMove(7, 4, 7, 6)).isTrue();
+        board.movePiece(7, 4, 7, 6);
+
+        assertThat(board.getPiece(7, 6)).isEqualTo(new Piece(Color.WHITE, PieceType.KING));
+        assertThat(board.getPiece(7, 5)).isEqualTo(new Piece(Color.WHITE, PieceType.ROOK));
+        assertThat(board.isEmpty(7, 4)).isTrue();
+        assertThat(board.isEmpty(7, 7)).isTrue();
+    }
+
+    @Test
+    void castlingQueensideMovesRook() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(7, 4, new Piece(Color.WHITE, PieceType.KING));
+        board.setPiece(7, 0, new Piece(Color.WHITE, PieceType.ROOK));
+        board.setPiece(0, 4, new Piece(Color.BLACK, PieceType.KING));
+        board.setPiece(0, 7, new Piece(Color.BLACK, PieceType.ROOK));
+        board.setCastlingRights(Color.WHITE, true, true);
+
+        assertThat(board.isLegalMove(7, 4, 7, 2)).isTrue();
+        board.movePiece(7, 4, 7, 2);
+
+        assertThat(board.getPiece(7, 2)).isEqualTo(new Piece(Color.WHITE, PieceType.KING));
+        assertThat(board.getPiece(7, 3)).isEqualTo(new Piece(Color.WHITE, PieceType.ROOK));
+        assertThat(board.isEmpty(7, 0)).isTrue();
+    }
+
+    @Test
+    void castlingBlockedByPiecesOrCheck() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(7, 4, new Piece(Color.WHITE, PieceType.KING));
+        board.setPiece(7, 7, new Piece(Color.WHITE, PieceType.ROOK));
+        board.setPiece(7, 5, new Piece(Color.WHITE, PieceType.KNIGHT));
+        board.setPiece(0, 4, new Piece(Color.BLACK, PieceType.KING));
+        board.setCastlingRights(Color.WHITE, true, true);
+
+        assertThat(board.isLegalMove(7, 4, 7, 6)).isFalse();
+
+        board.removePiece(7, 5);
+        board.setPiece(0, 5, new Piece(Color.BLACK, PieceType.ROOK));
+        assertThat(board.isLegalMove(7, 4, 7, 6)).isFalse();
+
+        board.removePiece(0, 5);
+        board.setPiece(0, 6, new Piece(Color.BLACK, PieceType.ROOK));
+        assertThat(board.isLegalMove(7, 4, 7, 6)).isFalse();
+    }
+
+    @Test
+    void castlingRightLostAfterKingOrRookMoves() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(7, 4, new Piece(Color.WHITE, PieceType.KING));
+        board.setPiece(7, 7, new Piece(Color.WHITE, PieceType.ROOK));
+        board.setPiece(0, 4, new Piece(Color.BLACK, PieceType.KING));
+        board.setCastlingRights(Color.WHITE, true, true);
+
+        board.movePiece(7, 7, 7, 6);
+        board.movePiece(0, 4, 0, 3);
+        board.movePiece(7, 6, 7, 7);
+        board.movePiece(0, 3, 0, 4);
+
+        assertThat(board.isLegalMove(7, 4, 7, 6)).isFalse();
+    }
+
+    @Test
+    void kingCannotMoveIntoCheck() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(7, 4, new Piece(Color.WHITE, PieceType.KING));
+        board.setPiece(0, 4, new Piece(Color.BLACK, PieceType.ROOK));
+        board.setPiece(0, 0, new Piece(Color.BLACK, PieceType.KING));
+
+        assertThat(board.isLegalMove(7, 4, 7, 3)).isTrue();
+        assertThat(board.isLegalMove(7, 4, 6, 4)).isFalse();
+        assertThat(board.isLegalMove(7, 4, 6, 3)).isTrue();
+    }
+
+    @Test
+    void pinnedPieceCannotExposeKing() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(7, 4, new Piece(Color.WHITE, PieceType.KING));
+        board.setPiece(6, 4, new Piece(Color.WHITE, PieceType.ROOK));
+        board.setPiece(0, 4, new Piece(Color.BLACK, PieceType.ROOK));
+        board.setPiece(0, 0, new Piece(Color.BLACK, PieceType.KING));
+
+        assertThat(board.isLegalMove(6, 4, 6, 5)).isFalse();
+        assertThat(board.isLegalMove(6, 4, 5, 4)).isTrue();
+    }
+
+    @Test
+    void checkMustBeResolved() {
+        ChessBoard board = new ChessBoard();
+        board.setPiece(7, 4, new Piece(Color.WHITE, PieceType.KING));
+        board.setPiece(6, 0, new Piece(Color.WHITE, PieceType.ROOK));
+        board.setPiece(0, 4, new Piece(Color.BLACK, PieceType.ROOK));
+        board.setPiece(0, 0, new Piece(Color.BLACK, PieceType.KING));
+
+        assertThat(board.isInCheck()).isTrue();
+        assertThat(board.isLegalMove(6, 0, 5, 0)).isFalse();
+        assertThat(board.isLegalMove(6, 0, 6, 4)).isTrue();
+        assertThat(board.isLegalMove(7, 4, 7, 3)).isTrue();
+    }
+
+    @Test
+    void checkmateAndStalemateDetection() {
+        ChessBoard checkmate = new ChessBoard();
+        checkmate.setPiece(0, 0, new Piece(Color.BLACK, PieceType.KING));
+        checkmate.setPiece(1, 1, new Piece(Color.WHITE, PieceType.QUEEN));
+        checkmate.setPiece(2, 2, new Piece(Color.WHITE, PieceType.KING));
+        checkmate.setSideToMove(Color.BLACK);
+
+        assertThat(checkmate.isInCheck()).isTrue();
+        assertThat(checkmate.isCheckmate()).isTrue();
+        assertThat(checkmate.isStalemate()).isFalse();
+
+        ChessBoard stalemate = new ChessBoard();
+        stalemate.setPiece(0, 0, new Piece(Color.BLACK, PieceType.KING));
+        stalemate.setPiece(1, 2, new Piece(Color.WHITE, PieceType.QUEEN));
+        stalemate.setPiece(2, 1, new Piece(Color.WHITE, PieceType.KING));
+        stalemate.setSideToMove(Color.BLACK);
+
+        assertThat(stalemate.isInCheck()).isFalse();
+        assertThat(stalemate.isStalemate()).isTrue();
+        assertThat(stalemate.isCheckmate()).isFalse();
+    }
+
+    @Test
+    void legalMovesListMatchesRules() {
+        ChessBoard board = ChessBoard.initialPosition();
+
+        assertThat(board.getLegalMoves(7, 1)).hasSize(2);
+        assertThat(board.getLegalMoves(6, 4)).hasSize(2);
+        assertThat(board.getLegalMoves(7, 0)).isEmpty();
+        assertThat(board.getAllLegalMoves()).hasSize(20);
     }
 
     @Test
