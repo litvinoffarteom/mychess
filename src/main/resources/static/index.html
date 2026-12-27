@@ -13,14 +13,23 @@
         <span class="brand-icon" aria-hidden="true">♞</span>
         <h1>Шахматы</h1>
     </div>
-    <div class="header-actions">
+    <div class="mode-switch" role="tablist" aria-label="Режим игры">
+        <button type="button" class="mode-btn active" id="mode-local-btn" role="tab" aria-selected="true">Локально</button>
+        <button type="button" class="mode-btn" id="mode-mp-btn" role="tab" aria-selected="false">Мультиплеер</button>
+    </div>
+    <div class="header-actions" id="local-actions">
         <button type="button" class="btn" id="flip-btn" title="Перевернуть доску">⇅ Перевернуть</button>
         <button type="button" class="btn" id="undo-btn" title="Отменить последний ход">↶ Отменить ход</button>
         <button type="button" class="btn btn-primary" id="new-btn" title="Начать новую партию">Новая партия</button>
     </div>
+    <div class="header-actions" id="mp-actions" hidden>
+        <button type="button" class="btn" id="mp-lobby-btn" title="Вернуться в лобби">← В лобби</button>
+        <button type="button" class="btn" id="mp-takeback-btn" title="Запросить возврат последнего хода">↶ Возврат хода</button>
+        <button type="button" class="btn" id="mp-flip-btn" title="Перевернуть доску">⇅ Перевернуть</button>
+    </div>
 </header>
 
-<main class="layout">
+<main class="layout" id="game-view">
     <section class="board-area" aria-label="Шахматная доска">
         <div class="player-strip" id="strip-top"></div>
         <div class="board-wrap">
@@ -34,14 +43,122 @@
             </div>
         </div>
         <div class="player-strip" id="strip-bottom"></div>
-        <p class="hint">Кликните по фигуре, затем по клетке для хода. Фигуры можно перетаскивать.</p>
+        <p class="hint" id="hint">Кликните по фигуре, затем по клетке для хода. Фигуры можно перетаскивать.</p>
     </section>
 
     <aside class="sidebar">
         <div class="status-card" id="status" aria-live="polite"></div>
+        <div class="card mp-card" id="mp-card" hidden>
+            <div id="mp-info"></div>
+            <div class="mp-actions" id="mp-actions-list"></div>
+        </div>
         <div class="card moves-card">
             <h2 class="card-title">Ходы</h2>
             <div class="moves-list" id="moves"></div>
+        </div>
+    </aside>
+</main>
+
+<main class="layout lobby-layout" id="lobby-view" hidden>
+    <section class="lobby-main">
+        <div class="card">
+            <h2 class="card-title">Создать партию</h2>
+            <label class="field">
+                <span>Ваше имя</span>
+                <input type="text" id="player-name" maxlength="24" placeholder="Игрок" autocomplete="nickname">
+            </label>
+            <label class="field">
+                <span>Название партии</span>
+                <input type="text" id="game-name" maxlength="40" placeholder="Например, Вечерний блиц">
+            </label>
+            <div class="visibility-options" role="radiogroup" aria-label="Видимость партии">
+                <label class="visibility-option">
+                    <input type="radio" name="visibility" value="PUBLIC" checked>
+                    <span><strong>Публичная</strong><small>Видна всем в списке партий</small></span>
+                </label>
+                <label class="visibility-option">
+                    <input type="radio" name="visibility" value="PRIVATE">
+                    <span><strong>Приватная</strong><small>Вход только по коду приглашения</small></span>
+                </label>
+            </div>
+            <div class="field">
+                <span>Контроль времени</span>
+                <div class="time-presets" id="time-presets" role="radiogroup" aria-label="Контроль времени">
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="0+0" checked>
+                        <span>Без времени</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="60+0">
+                        <span>1+0</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="180+0">
+                        <span>3+0</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="180+2">
+                        <span>3+2</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="300+0">
+                        <span>5+0</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="300+3">
+                        <span>5+3</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="600+0">
+                        <span>10+0</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="600+5">
+                        <span>10+5</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="900+10">
+                        <span>15+10</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="1800+0">
+                        <span>30+0</span>
+                    </label>
+                    <label class="time-preset">
+                        <input type="radio" name="time-preset" value="custom">
+                        <span>Своё</span>
+                    </label>
+                </div>
+            </div>
+            <div class="time-custom" id="time-custom" hidden>
+                <label class="field">
+                    <span>Минуты</span>
+                    <input type="number" id="time-minutes" min="1" max="120" step="1" value="5">
+                </label>
+                <label class="field">
+                    <span>Инкремент, сек</span>
+                    <input type="number" id="time-increment" min="0" max="60" step="1" value="0">
+                </label>
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="create-game-btn">Создать партию</button>
+        </div>
+        <div class="card">
+            <h2 class="card-title">Присоединиться по коду</h2>
+            <div class="join-code-row">
+                <input type="text" id="join-code" maxlength="6" placeholder="Код из 6 символов" autocomplete="off" spellcheck="false">
+                <button type="button" class="btn" id="join-code-btn">Войти</button>
+            </div>
+        </div>
+        <div class="card" id="resume-card" hidden>
+            <h2 class="card-title">Активная партия</h2>
+            <div class="resume-info" id="resume-info"></div>
+            <button type="button" class="btn btn-primary btn-block" id="resume-btn">Вернуться в партию</button>
+        </div>
+    </section>
+    <aside class="sidebar">
+        <div class="card">
+            <h2 class="card-title">Публичные партии</h2>
+            <div class="lobby-list" id="lobby-list"></div>
         </div>
     </aside>
 </main>
